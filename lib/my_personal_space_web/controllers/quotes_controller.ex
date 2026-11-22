@@ -17,16 +17,14 @@ defmodule MyPersonalSpaceWeb.QuotesController do
         |> redirect(to: ~p"/quotes/#{quote.permalink}")
 
       {:error, changeset} ->
-        form = Phoenix.Component.to_form(changeset)
-        authors = get_authors()
-        default_author_id = AuthorContext.default_author_id()
+        form = Phoenix.Component.to_form(changeset, action: :validate)
+        authors = get_author_names()
 
         conn
         |> put_flash(:error, "Failed to create quote.")
         |> render("new.html",
           authors: authors,
-          form: form,
-          default_author_id: default_author_id
+          form: form
         )
     end
   end
@@ -48,15 +46,13 @@ defmodule MyPersonalSpaceWeb.QuotesController do
   def edit(conn, %{"id" => id}) do
     case QuoteContext.get_quote(id) do
       {:ok, quote} ->
-        changeset = Quote.build(quote, %{})
+        changeset = Quote.build(quote, %{author_name: quote.author.name})
         form = Phoenix.Component.to_form(changeset)
-        authors = get_authors()
-        default_author_id = AuthorContext.default_author_id()
+        authors = get_author_names()
 
         render(conn, "edit.html",
           authors: authors,
           form: form,
-          default_author_id: default_author_id,
           quote_id: quote.id
         )
 
@@ -95,13 +91,11 @@ defmodule MyPersonalSpaceWeb.QuotesController do
   def new(conn, _params) do
     changeset = Quote.build(%{})
     form = Phoenix.Component.to_form(changeset)
-    authors = get_authors()
-    default_author_id = AuthorContext.default_author_id()
+    authors = get_author_names()
 
     render(conn, "new.html",
       authors: authors,
-      form: form,
-      default_author_id: default_author_id
+      form: form
     )
   end
 
@@ -132,24 +126,21 @@ defmodule MyPersonalSpaceWeb.QuotesController do
         |> redirect(to: ~p"/quotes/#{quote.permalink}")
 
       {:error, changeset} ->
-        form = Phoenix.Component.to_form(changeset)
-        authors = get_authors()
-        default_author_id = AuthorContext.default_author_id()
+        form = Phoenix.Component.to_form(changeset, action: :validate)
+        authors = get_author_names()
 
         conn
         |> put_flash(:error, "Failed to edit quote.")
         |> render("edit.html",
           authors: authors,
           form: form,
-          default_author_id: default_author_id,
           quote_id: id
         )
     end
   end
 
-  defp get_authors do
-    Enum.map(AuthorContext.list_authors_sorted(), fn author ->
-      {author.name, author.id}
-    end)
+  defp get_author_names do
+    AuthorContext.list_authors_sorted()
+    |> Enum.map(& &1.name)
   end
 end

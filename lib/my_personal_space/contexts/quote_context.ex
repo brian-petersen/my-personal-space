@@ -1,19 +1,32 @@
 defmodule MyPersonalSpace.Contexts.QuoteContext do
   import Ecto.Query
 
+  alias MyPersonalSpace.Contexts.AuthorContext
   alias MyPersonalSpace.Models.{Author, Quote}
   alias MyPersonalSpace.Repo
 
   def create_quote(params) do
-    params
-    |> Quote.build()
-    |> Repo.insert()
+    Repo.transaction(fn ->
+      with {:ok, params} <- resolve_author(params),
+           {:ok, quote} <- params |> Quote.build() |> Repo.insert() do
+        quote
+      else
+        {:error, changeset} -> Repo.rollback(changeset)
+      end
+    end)
   end
 
   def update_quote(quote_id, params) do
     case get_quote(quote_id) do
       {:ok, quote} ->
-        quote |> Quote.build(params) |> Repo.update()
+        Repo.transaction(fn ->
+          with {:ok, params} <- resolve_author(params),
+               {:ok, quote} <- quote |> Quote.build(params) |> Repo.update() do
+            quote
+          else
+            {:error, changeset} -> Repo.rollback(changeset)
+          end
+        end)
 
       error ->
         error
@@ -25,7 +38,7 @@ defmodule MyPersonalSpace.Contexts.QuoteContext do
     |> Repo.get(quote_id)
     |> case do
       nil -> {:error, "Quote not found"}
-      quote -> {:ok, quote}
+      quote -> {:ok, Repo.preload(quote, :author)}
     end
   end
 
@@ -90,4 +103,28 @@ defmodule MyPersonalSpace.Contexts.QuoteContext do
       q -> Repo.delete(q)
     end
   end
+
+  defp resolve_author(%{"author_name" => name} = params) when is_binary(name) do
+    name = String.trim(name)
+
+    if name == "" do
+      {:error,
+       params
+       |> Quote.build()
+       |> Ecto.Changeset.add_error(:author_name, "can't be blank")}
+    else
+      case AuthorContext.find_or_create_by_name(name) do
+        {:ok, author} ->
+          {:ok, Map.put(params, "author_id", author.id)}
+
+        {:error, _changeset} ->
+          {:error,
+           params
+           |> Quote.build()
+           |> Ecto.Changeset.add_error(:author_name, "could not be saved")}
+      end
+    end
+  end
+
+  defp resolve_author(params), do: {:ok, params}
 end

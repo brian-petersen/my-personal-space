@@ -4,32 +4,6 @@ defmodule MyPersonalSpaceWeb.AuthorsController do
   alias MyPersonalSpace.Contexts.{AuthorContext, QuoteContext}
   alias MyPersonalSpace.Models.Author
   alias MyPersonalSpaceWeb.ErrorHTML
-  alias MyPersonalSpaceWeb.Plugs.Authenticate
-
-  plug Authenticate when action not in [:index, :show]
-
-  def new(conn, _params) do
-    changeset = Author.build(%{})
-    form = Phoenix.Component.to_form(changeset)
-
-    render(conn, "new.html", form: form)
-  end
-
-  def create(conn, %{"author" => author_params}) do
-    case AuthorContext.create_author(author_params) do
-      {:ok, _} ->
-        conn
-        |> put_flash(:info, "Successfully created author.")
-        |> redirect(to: ~p"/quotes")
-
-      {:error, changeset} ->
-        form = Phoenix.Component.to_form(changeset)
-
-        conn
-        |> put_flash(:error, "Failed to create author.")
-        |> render("new.html", form: form)
-    end
-  end
 
   def index(conn, _params) do
     grouped_authors = AuthorContext.list_authors_sorted() |> group_authors()

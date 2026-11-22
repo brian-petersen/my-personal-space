@@ -10,17 +10,22 @@ defmodule MyPersonalSpace.Contexts.AuthorContext do
     |> Repo.insert()
   end
 
-  def default_author_id() do
-    query =
-      from(u in Author,
-        where: u.slug == "anonymous"
-      )
+  def find_or_create_by_name(name) when is_binary(name) do
+    name = String.trim(name)
+    slug = Author.generate_slug(name)
 
-    query
-    |> Repo.one()
-    |> case do
-      %{id: id} -> id
-      nil -> nil
+    case get_author_by_slug(slug) do
+      nil ->
+        case create_author(%{name: name}) do
+          {:ok, author} ->
+            {:ok, author}
+
+          {:error, changeset} ->
+            {:error, changeset}
+        end
+
+      author ->
+        {:ok, author}
     end
   end
 

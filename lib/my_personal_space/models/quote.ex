@@ -10,6 +10,7 @@ defmodule MyPersonalSpace.Models.Quote do
     field(:text_rendered, :string)
     field(:source, :string)
     field(:permalink, :string)
+    field(:author_name, :string, virtual: true)
 
     belongs_to(:author, Author)
 
@@ -18,7 +19,7 @@ defmodule MyPersonalSpace.Models.Quote do
 
   def build(struct \\ %__MODULE__{}, params) do
     struct
-    |> cast(params, [:text, :author_id, :source])
+    |> cast(params, [:text, :author_id, :source, :author_name])
     |> validate_required([:text, :author_id])
     |> assoc_constraint(:author)
     |> validate_and_render_text()

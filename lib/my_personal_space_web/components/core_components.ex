@@ -92,6 +92,60 @@ defmodule MyPersonalSpaceWeb.CoreComponents do
   end
 
   @doc """
+  Renders a text input with a native datalist of suggestions.
+
+  Use this when the user should be able to pick an existing value or type a
+  new one.
+
+  ## Examples
+
+      <.datalist_input
+        field={@form[:author_name]}
+        label="Author"
+        options={@author_names}
+        placeholder="Start typing an author name"
+        required
+      />
+  """
+  attr :field, Phoenix.HTML.FormField, required: true
+  attr :label, :string, default: nil
+  attr :options, :list, default: []
+  attr :placeholder, :string, default: nil
+  attr :required, :boolean, default: false
+  attr :class, :string, default: "form-control"
+
+  def datalist_input(assigns) do
+    assigns = assign(assigns, :list_id, assigns.field.id <> "-options")
+
+    ~H"""
+    <div class="form-group">
+      <%= if @label do %>
+        <label for={@field.id}>{@label}</label>
+      <% end %>
+      <input
+        type="text"
+        id={@field.id}
+        name={@field.name}
+        value={@field.value}
+        class={@class}
+        list={@list_id}
+        placeholder={@placeholder}
+        autocomplete="off"
+        required={@required}
+      />
+      <datalist id={@list_id}>
+        <%= for option <- @options do %>
+          <option value={option}></option>
+        <% end %>
+      </datalist>
+      <%= for {message, _opts} <- @field.errors do %>
+        <div class="invalid-feedback d-block">{message}</div>
+      <% end %>
+    </div>
+    """
+  end
+
+  @doc """
   Renders a form input with Bootstrap styling.
 
   ## Examples

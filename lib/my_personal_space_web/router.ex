@@ -58,7 +58,7 @@ defmodule MyPersonalSpaceWeb.Router do
       scope "/authors" do
         resources "/", AuthorsController,
           param: "slug",
-          only: [:index, :new, :create, :show]
+          only: [:index, :show]
       end
 
       get "/:id", QuotesController, :show

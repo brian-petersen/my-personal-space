@@ -1,7 +1,7 @@
 defmodule MyPersonalSpaceWeb.AuthorsControllerTest do
   use MyPersonalSpace.ConnCase
 
-  import MyPersonalSpace.Fixtures.{AuthorFixtures, QuoteFixtures, UserFixtures}
+  import MyPersonalSpace.Fixtures.{AuthorFixtures, QuoteFixtures}
 
   describe "GET /quotes/authors (index)" do
     test "returns 200 status and renders authors list", %{conn: conn} do
@@ -50,55 +50,6 @@ defmodule MyPersonalSpaceWeb.AuthorsControllerTest do
       response = html_response(conn, 200)
 
       assert response =~ "Quotes by Jane Doe"
-    end
-  end
-
-  describe "GET /quotes/authors/new (new author form)" do
-    test "returns 401 when not authenticated", %{conn: conn} do
-      conn = get(conn, "/quotes/authors/new")
-      assert response(conn, 401) =~ "Not authorized"
-    end
-
-    test "returns 200 when authenticated", %{conn: conn} do
-      conn = authenticated_conn(conn)
-      conn = get(conn, "/quotes/authors/new")
-      assert html_response(conn, 200) =~ "Author"
-      assert html_response(conn, 200) =~ "Create"
-    end
-  end
-
-  describe "POST /quotes/authors (create author)" do
-    test "returns 401 when not authenticated", %{conn: conn} do
-      conn =
-        post(conn, "/quotes/authors", %{
-          "author" => %{"name" => "New Author"}
-        })
-
-      assert response(conn, 401) =~ "Not authorized"
-    end
-
-    test "creates author and redirects when authenticated", %{conn: conn} do
-      conn = authenticated_conn(conn)
-
-      conn =
-        post(conn, "/quotes/authors", %{
-          "author" => %{"name" => "New Author"}
-        })
-
-      assert redirected_to(conn, 302) == "/quotes"
-      assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Successfully created"
-    end
-
-    test "renders errors with invalid data when authenticated", %{conn: conn} do
-      conn = authenticated_conn(conn)
-
-      conn =
-        post(conn, "/quotes/authors", %{
-          "author" => %{"name" => ""}
-        })
-
-      assert html_response(conn, 200) =~ "Author"
-      assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "Failed to create"
     end
   end
 end
