@@ -160,6 +160,7 @@ defmodule MyPersonalSpaceWeb.CoreComponents do
   attr :placeholder, :string, default: nil
   attr :class, :string, default: "form-control"
   attr :options, :list, default: []
+  attr :rows, :string, default: nil
   attr :rest, :global
 
   def input(%{type: "textarea"} = assigns) do
@@ -173,6 +174,7 @@ defmodule MyPersonalSpaceWeb.CoreComponents do
         name={@field.name}
         class={@class}
         placeholder={@placeholder}
+        rows={@rows}
         {@rest}
       ><%= @field.value %></textarea>
     </div>
