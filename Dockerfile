@@ -1,6 +1,6 @@
-ARG elixir_version=1.20.4
-ARG erlang_version=29.1.2
-ARG alpine_version=3.24.3
+ARG elixir_version=1.20.5
+ARG erlang_version=29.2
+ARG alpine_version=3.24.4
 
 ### app builder ###
 FROM docker.io/hexpm/elixir:$elixir_version-erlang-$erlang_version-alpine-$alpine_version AS builder
