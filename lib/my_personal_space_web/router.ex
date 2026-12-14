@@ -3,6 +3,7 @@ defmodule MyPersonalSpaceWeb.Router do
 
   alias MyPersonalSpace.Repo
   alias MyPersonalSpaceWeb.AuthorsController
+  alias MyPersonalSpaceWeb.MusingsController
   alias MyPersonalSpaceWeb.PagesController
   alias MyPersonalSpaceWeb.Plugs.Authenticate
   alias MyPersonalSpaceWeb.QuotesController
@@ -16,7 +17,7 @@ defmodule MyPersonalSpaceWeb.Router do
   import Plug.Conn
 
   pipeline :browser do
-    plug :accepts, ["html"]
+    plug :accepts, ["html", "json"]
     plug :fetch_session
     plug :fetch_flash
     plug :protect_from_forgery
@@ -62,6 +63,17 @@ defmodule MyPersonalSpaceWeb.Router do
       end
 
       get "/:id", QuotesController, :show
+    end
+
+    scope "/musings", as: :musings do
+      get "/", MusingsController, :index
+      get "/new", MusingsController, :new
+
+      resources "/", MusingsController, only: [:create, :edit, :update, :delete]
+
+      post "/:id/autosave", MusingsController, :autosave
+
+      get "/:slug", MusingsController, :show
     end
   end
 

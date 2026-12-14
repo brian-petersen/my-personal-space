@@ -1,0 +1,11 @@
+<h1 class="mb-4">New musing</h1>
+
+<.editor_form
+  form={@form}
+  action={~p"/musings"}
+  method="post"
+  autosave_url={@autosave_url}
+  save_label="Save"
+  deletable={false}
+  published={false}
+/>

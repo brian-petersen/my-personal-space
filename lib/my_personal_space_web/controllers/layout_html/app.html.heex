@@ -11,6 +11,9 @@
       href="https://cdn.jsdelivr.net/npm/bootstrap@4.4.1/dist/css/bootstrap.min.css"
     />
     <link rel="stylesheet" href={~p"/assets/app.css"} />
+    <%= if assigns[:editor] do %>
+      <link rel="stylesheet" href={~p"/assets/editor.css"} />
+    <% end %>
     {csrf_meta_tag()}
   </head>
 
@@ -27,6 +30,9 @@
           <ul class="navbar-nav mr-auto">
             <li class="nav-item">
               <a class="nav-link" href={~p"/quotes"}>Quotes</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href={~p"/musings"}>Musings</a>
             </li>
 
             <%= if not signed_in?(@conn) do %>
@@ -90,7 +96,34 @@
       </nav>
     <% end %>
 
-    <div class="container mt-3">
+    <%= if String.starts_with?(@conn.request_path, "/musings") do %>
+      <nav class="navbar navbar-expand-sm navbar-dark bg-secondary">
+        <div class="container">
+          <a class="navbar-brand" href={~p"/musings"}>Musings</a>
+
+          <button
+            class="navbar-toggler"
+            type="button"
+            data-toggle="collapse"
+            data-target="#musings-nav"
+          >
+            <span class="navbar-toggler-icon"></span>
+          </button>
+
+          <div class="collapse navbar-collapse" id="musings-nav">
+            <ul class="navbar-nav mr-auto">
+              <%= if signed_in?(@conn) do %>
+                <li class="nav-item">
+                  <.link href={~p"/musings/new"} class="nav-link">New musing</.link>
+                </li>
+              <% end %>
+            </ul>
+          </div>
+        </div>
+      </nav>
+    <% end %>
+
+    <div class="container mt-3 pb-4">
       <%= if Phoenix.Flash.get(@flash, :info) do %>
         <p class="alert alert-info alert-dismissable">
           {Phoenix.Flash.get(@flash, :info)}
@@ -114,5 +147,9 @@
     </script>
     <script src={~p"/assets/app.js"}>
     </script>
+    <%= if assigns[:editor] do %>
+      <script src={~p"/assets/editor.js"} defer>
+      </script>
+    <% end %>
   </body>
 </html>

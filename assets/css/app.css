@@ -2,3 +2,60 @@
 .quote p:last-child {
   margin-bottom: 0;
 }
+
+/* Musings editor */
+.musings-form .CodeMirror {
+  height: auto;
+  min-height: 55vh;
+  padding: 0.5rem 0;
+  border: 1px solid #ced4da;
+  border-radius: 0.25rem;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.musings-form .CodeMirror-focused {
+  border-color: #80bdff;
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+.musings-form .CodeMirror-gutters {
+  background: #f8f9fa;
+  border-right: 1px solid #e9ecef;
+  padding-right: 0.25rem;
+}
+
+.musings-form .CodeMirror-lines {
+  padding: 0.5rem 0;
+}
+
+/* Published musings */
+.musings-body {
+  font-size: 1.125rem;
+  line-height: 1.75;
+}
+
+.musings-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.musings-body pre {
+  padding: 1rem;
+  overflow-x: auto;
+  background: #f8f9fa;
+  border: 1px solid #e9ecef;
+  border-radius: 0.25rem;
+}
+
+.musings-body blockquote {
+  padding-left: 1rem;
+  border-left: 4px solid #e9ecef;
+  color: #6c757d;
+}
+
+.musings-body table {
+  width: 100%;
+  margin-bottom: 1rem;
+}

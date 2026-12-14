@@ -24,6 +24,7 @@ defmodule MyPersonalSpace.ConnCase do
       import MyPersonalSpace.ConnCase
 
       alias MyPersonalSpace.Fixtures.AuthorFixtures
+      alias MyPersonalSpace.Fixtures.MusingFixtures
       alias MyPersonalSpace.Fixtures.QuoteFixtures
       alias MyPersonalSpace.Fixtures.UserFixtures
       alias MyPersonalSpaceWeb.Router.Helpers, as: Routes

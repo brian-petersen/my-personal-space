@@ -177,6 +177,9 @@ defmodule MyPersonalSpaceWeb.CoreComponents do
         rows={@rows}
         {@rest}
       ><%= @field.value %></textarea>
+      <%= for {message, _opts} <- @field.errors do %>
+        <div class="invalid-feedback d-block">{message}</div>
+      <% end %>
     </div>
     """
   end
@@ -195,6 +198,9 @@ defmodule MyPersonalSpaceWeb.CoreComponents do
       >
         {Phoenix.HTML.Form.options_for_select(@options, @field.value)}
       </select>
+      <%= for {message, _opts} <- @field.errors do %>
+        <div class="invalid-feedback d-block">{message}</div>
+      <% end %>
     </div>
     """
   end
@@ -214,6 +220,9 @@ defmodule MyPersonalSpaceWeb.CoreComponents do
         placeholder={@placeholder}
         {@rest}
       />
+      <%= for {message, _opts} <- @field.errors do %>
+        <div class="invalid-feedback d-block">{message}</div>
+      <% end %>
     </div>
     """
   end
@@ -233,6 +242,9 @@ defmodule MyPersonalSpaceWeb.CoreComponents do
         placeholder={@placeholder}
         {@rest}
       />
+      <%= for {message, _opts} <- @field.errors do %>
+        <div class="invalid-feedback d-block">{message}</div>
+      <% end %>
     </div>
     """
   end

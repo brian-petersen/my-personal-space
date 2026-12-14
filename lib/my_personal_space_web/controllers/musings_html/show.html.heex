@@ -1,0 +1,26 @@
+<article class="musings-body">
+  <header class="mb-4">
+    <h1 class="mb-2">{@musing.title}</h1>
+
+    <p class="text-muted">
+      <%= if @musing.status == "draft" do %>
+        <span class="badge badge-warning">Draft</span>
+        <span class="ml-2">Only you can see this.</span>
+      <% else %>
+        <time datetime={datetime_attr(@musing.published_at)}>{meta_line(@musing)}</time>
+        <span class="mx-1">·</span>
+        <span>{reading_time(@musing)} min read</span>
+      <% end %>
+    </p>
+
+    <%= if signed_in?(@conn) do %>
+      <p class="small mb-0">
+        <.link href={~p"/musings/#{@musing.id}/edit"}>Edit</.link>
+      </p>
+    <% end %>
+  </header>
+
+  <%= if @musing.body_rendered do %>
+    {raw(@musing.body_rendered)}
+  <% end %>
+</article>

@@ -1,0 +1,80 @@
+<.bootstrap_form for={@form} action={@action} method={@method} class="musings-form">
+  <.input field={@form[:title]} type="text" label="Title" />
+
+  <.input
+    field={@form[:slug]}
+    type="text"
+    label="Slug"
+    placeholder="auto-generated from title"
+  />
+  <p class="form-text text-muted">
+    Used in the article URL. Leave blank to generate one from the title; changes
+    take effect when you save.
+  </p>
+  <%= if @published do %>
+    <p class="form-text text-danger">
+      Changing the slug changes the live URL. Older links will stop working.
+    </p>
+  <% end %>
+
+  <.input
+    field={@form[:status]}
+    type="select"
+    label="Status"
+    options={[{"Draft", "draft"}, {"Published", "published"}]}
+  />
+  <p class="form-text text-muted">
+    Drafts are only visible to you. Published musings are visible to everyone.
+  </p>
+
+  <div class="form-group">
+    <div class="d-flex justify-content-between align-items-center mb-1">
+      <label for={@form[:body].id} class="mb-0">Body</label>
+      <div class="custom-control custom-checkbox">
+        <input type="checkbox" class="custom-control-input" id="vim-toggle" checked />
+        <label class="custom-control-label small" for="vim-toggle">Vim mode</label>
+      </div>
+    </div>
+
+    <.input
+      field={@form[:body]}
+      type="textarea"
+      rows="24"
+      data-editor="markdown"
+      data-autosave-url={@autosave_url}
+      spellcheck="true"
+    />
+
+    <div class="d-flex justify-content-between small text-muted mt-1">
+      <span data-editor-mode></span>
+      <span>
+        <span data-editor-words>0</span> words <span data-editor-status class="ml-3"></span>
+      </span>
+    </div>
+  </div>
+
+  <p class="form-text text-muted mt-2 mb-3">
+    Markdown supported. Press <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>S</kbd>
+    (or <kbd>:w</kbd>
+    in vim mode) to save.
+  </p>
+
+  <div class="d-flex align-items-center">
+    <button type="submit" name="commit" value="save" class="btn btn-primary" data-editor-save>
+      {@save_label}
+    </button>
+
+    <%= if @deletable do %>
+      <button
+        type="submit"
+        name="commit"
+        value="delete"
+        class="btn btn-outline-danger ml-auto"
+        formnovalidate
+        data-confirm="Really delete this musing?"
+      >
+        Delete
+      </button>
+    <% end %>
+  </div>
+</.bootstrap_form>

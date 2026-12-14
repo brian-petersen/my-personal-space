@@ -1,0 +1,31 @@
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="mb-0">Musings</h1>
+  <%= if signed_in?(@conn) do %>
+    <.link href={~p"/musings/new"} class="btn btn-primary">New musing</.link>
+  <% end %>
+</div>
+
+<p class="text-muted mb-4">Essays, notes, and things I'm thinking through.</p>
+
+<%= if @musings == [] do %>
+  <p class="text-muted font-italic">Nothing published yet.</p>
+<% else %>
+  <%= for musing <- @musings do %>
+    <article class="mb-4">
+      <h2 class="h4 mb-1">
+        <.link href={~p"/musings/#{musing.slug}"}>{musing.title}</.link>
+        <%= if musing.status == "draft" do %>
+          <span class="badge badge-secondary align-middle ml-1">Draft</span>
+        <% end %>
+      </h2>
+
+      <p class="text-muted small mb-2">
+        <time datetime={datetime_attr(musing.published_at)}>{meta_line(musing)}</time>
+      </p>
+
+      <%= if musing.excerpt not in [nil, ""] do %>
+        <p class="mb-0">{musing.excerpt}</p>
+      <% end %>
+    </article>
+  <% end %>
+<% end %>
