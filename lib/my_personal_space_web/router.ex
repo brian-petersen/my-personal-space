@@ -68,6 +68,7 @@ defmodule MyPersonalSpaceWeb.Router do
     scope "/musings", as: :musings do
       get "/", MusingsController, :index
       get "/new", MusingsController, :new
+      post "/autosave", MusingsController, :autosave_new
 
       resources "/", MusingsController, only: [:create, :edit, :update, :delete]
 

@@ -1,3 +1,7 @@
+<%= if @preview do %>
+  <div class="alert alert-info">Previewing unsaved changes. This page is not published.</div>
+<% end %>
+
 <article class="musings-body">
   <header class="mb-4">
     <h1 class="mb-2">{@musing.title}</h1>
@@ -13,7 +17,7 @@
       <% end %>
     </p>
 
-    <%= if signed_in?(@conn) do %>
+    <%= if signed_in?(@conn) and not @preview do %>
       <p class="small mb-0">
         <.link href={~p"/musings/#{@musing.id}/edit"}>Edit</.link>
       </p>

@@ -42,14 +42,20 @@ defmodule MyPersonalSpaceWeb.MusingsController do
 
     render(conn, "new.html",
       form: Phoenix.Component.to_form(changeset),
-      autosave_url: nil,
+      autosave_url: ~p"/musings/autosave",
       editor: true,
       page_title: "New musing"
     )
   end
 
-  def create(conn, %{"musing" => params}) do
-    case MusingContext.create_musing(musing_params(params)) do
+  def create(conn, %{"commit" => "preview", "musing" => params}) do
+    render_preview(conn, preview_musing(%Musing{}, params))
+  end
+
+  def create(conn, %{"musing" => params} = request_params) do
+    params = params |> musing_params() |> apply_commit_status(request_params["commit"], :create)
+
+    case MusingContext.create_musing(params) do
       {:ok, musing} ->
         conn
         |> put_flash(:info, "Saved.")
@@ -60,7 +66,7 @@ defmodule MyPersonalSpaceWeb.MusingsController do
         |> put_flash(:error, "Failed to save musing.")
         |> render("new.html",
           form: Phoenix.Component.to_form(changeset, action: :validate),
-          autosave_url: nil,
+          autosave_url: ~p"/musings/autosave",
           editor: true,
           page_title: "New musing"
         )
@@ -89,8 +95,17 @@ defmodule MyPersonalSpaceWeb.MusingsController do
     delete(conn, %{"id" => id})
   end
 
-  def update(conn, %{"id" => id, "musing" => params}) do
-    case MusingContext.update_musing(id, musing_params(params)) do
+  def update(conn, %{"id" => id, "commit" => "preview", "musing" => params}) do
+    case MusingContext.get_musing(id) do
+      {:ok, musing} -> render_preview(conn, preview_musing(musing, params))
+      {:error, _} -> not_found(conn)
+    end
+  end
+
+  def update(conn, %{"id" => id, "musing" => params} = request_params) do
+    params = params |> musing_params() |> apply_commit_status(request_params["commit"], :update)
+
+    case MusingContext.update_musing(id, params) do
       {:ok, musing} ->
         conn
         |> put_flash(:info, "Saved.")
@@ -128,11 +143,36 @@ defmodule MyPersonalSpaceWeb.MusingsController do
     end
   end
 
+  def autosave_new(conn, %{"musing" => params}) do
+    params = Map.take(params, ["title", "body", "slug"])
+
+    case MusingContext.create_musing(params) do
+      {:ok, musing} ->
+        json(conn, %{
+          saved_at: DateTime.utc_now() |> DateTime.to_iso8601(),
+          id: musing.id,
+          slug: musing.slug
+        })
+
+      {:error, _} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{error: "invalid musing"})
+    end
+  end
+
+  def autosave_new(conn, _params) do
+    conn
+    |> put_status(:unprocessable_entity)
+    |> json(%{error: "invalid musing"})
+  end
+
   def autosave(conn, %{"id" => id, "musing" => params}) do
     case MusingContext.autosave_musing(id, params) do
       {:ok, musing} ->
         json(conn, %{
           saved_at: DateTime.utc_now() |> DateTime.to_iso8601(),
+          id: musing.id,
           slug: musing.slug
         })
 
@@ -163,8 +203,39 @@ defmodule MyPersonalSpaceWeb.MusingsController do
     Map.take(params, ["title", "body", "slug", "status"])
   end
 
+  defp apply_commit_status(params, "publish", _action),
+    do: Map.put(params, "status", "published")
+
+  defp apply_commit_status(params, "save", :create),
+    do: Map.put(params, "status", "draft")
+
+  defp apply_commit_status(params, "save", :update),
+    do: Map.put(params, "status", "draft")
+
+  defp apply_commit_status(params, "update", :update),
+    do: Map.put(params, "status", "published")
+
+  defp apply_commit_status(params, "unpublish", :update),
+    do: Map.put(params, "status", "draft")
+
+  defp apply_commit_status(params, _commit, _action), do: params
+
   defp render_musing(conn, musing) do
-    render(conn, "show.html", musing: musing, page_title: musing.title)
+    render(conn, "show.html", musing: musing, preview: false, page_title: musing.title)
+  end
+
+  defp render_preview(conn, musing) do
+    render(conn, "show.html",
+      musing: musing,
+      preview: true,
+      page_title: "Preview: #{musing.title}"
+    )
+  end
+
+  defp preview_musing(musing, params) do
+    musing
+    |> Musing.build(musing_params(params))
+    |> Ecto.Changeset.apply_changes()
   end
 
   defp autosave_url(%Musing{status: "draft", id: id}) when is_integer(id) do

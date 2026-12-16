@@ -23,6 +23,9 @@ defmodule MyPersonalSpaceWeb.MusingsHTML do
   def datetime_attr(%DateTime{} = datetime),
     do: Calendar.strftime(datetime, "%Y-%m-%d")
 
+  def datetime_attr(%NaiveDateTime{} = datetime),
+    do: Calendar.strftime(datetime, "%Y-%m-%d")
+
   def datetime_attr(_datetime), do: nil
 
   def reading_time(%{body: body}) when is_binary(body) do

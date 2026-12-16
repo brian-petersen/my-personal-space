@@ -101,27 +101,30 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       assert response =~ "New musing"
       assert response =~ ~s(data-editor="markdown")
       assert response =~ "/assets/editor.js"
-      assert response =~ "Save"
-      assert response =~ ~s(name="musing[status]")
-      assert response =~ "Draft"
-      assert response =~ "Published"
+      assert response =~ "Publish"
+      assert response =~ "Save Draft"
+      assert response =~ "Preview"
+      assert response =~ "Not saved yet"
+      assert response =~ ~s(data-autosave-url="/musings/autosave")
+      refute response =~ ~s(name="musing[status]")
       assert response =~ "vim-toggle"
+      refute response =~ ~r/id="vim-toggle"[^>]*checked/
       assert response =~ ~s(name="musing[slug]")
       refute response =~ ~s(value="delete")
     end
 
-    test "starts with an empty slug and orders status below title and slug", %{conn: conn} do
+    test "starts with an empty slug and offers draft and publish actions", %{conn: conn} do
       conn = authenticated_conn(conn)
       response = conn |> get("/musings/new") |> html_response(200)
 
       refute response =~ ~r/name="musing\[slug\]"\s+value="/
+      assert response =~ ~s(value="save")
+      assert response =~ ~s(value="publish")
+      refute response =~ ~s(value="update")
 
       title_position = :binary.match(response, ~s(name="musing[title]")) |> elem(0)
       slug_position = :binary.match(response, ~s(name="musing[slug]")) |> elem(0)
-      status_position = :binary.match(response, ~s(name="musing[status]")) |> elem(0)
-
       assert title_position < slug_position
-      assert slug_position < status_position
     end
   end
 
@@ -183,16 +186,16 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       refute Repo.get_by(Musing, title: "Another Musing")
     end
 
-    test "creates a published musing when status is published", %{conn: conn} do
+    test "publishes when the publish action is submitted", %{conn: conn} do
       conn = authenticated_conn(conn)
 
       conn =
         post(conn, "/musings", %{
           "musing" => %{
             "title" => "Published Now",
-            "body" => "Live content.",
-            "status" => "published"
-          }
+            "body" => "Live content."
+          },
+          "commit" => "publish"
         })
 
       musing = Repo.get_by(Musing, title: "Published Now")
@@ -201,6 +204,24 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Saved"
       assert musing.status == "published"
       assert musing.published_at != nil
+    end
+
+    test "saves a draft when the save draft action is submitted", %{conn: conn} do
+      conn = authenticated_conn(conn)
+
+      conn =
+        post(conn, "/musings", %{
+          "musing" => %{
+            "title" => "Draft Action",
+            "body" => "Draft content."
+          },
+          "commit" => "save"
+        })
+
+      musing = Repo.get_by(Musing, title: "Draft Action")
+
+      assert redirected_to(conn, 302) == "/musings/#{musing.id}/edit"
+      assert musing.status == "draft"
     end
 
     test "re-renders the form with errors", %{conn: conn} do
@@ -231,17 +252,21 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       assert response =~ "Editable"
       assert response =~ "Original body"
       assert response =~ "/musings/#{musing.id}/autosave"
-      assert response =~ "Preview draft"
-      assert response =~ ~s(href="/musings/#{musing.slug}")
-      assert response =~ ~s(name="musing[status]")
-      assert response =~ ~s(value="delete")
+      assert response =~ ~s(value="preview")
+      assert response =~ ~s(formtarget="_blank")
       assert response =~ ~s(id="musing_slug" name="musing[slug]" value="editable")
+      assert response =~ "Publish"
+      assert response =~ "Save Draft"
+      refute response =~ ~s(name="musing[status]")
+      assert response =~ ~s(value="delete")
       assert response =~ "Leave blank to generate one from the title"
-      assert response =~ "Markdown supported"
-
-      markdown_position = response |> :binary.match("Markdown supported") |> elem(0)
-      save_position = response |> :binary.match("Save") |> elem(0)
-      assert markdown_position < save_position
+      assert response =~ "Last edited"
+      assert length(Regex.scan(~r/Last edited/, response)) == 1
+      refute response =~ "Markdown supported"
+      refute response =~ "Cmd"
+      refute response =~ "Ctrl"
+      refute response =~ ":w"
+      refute response =~ "data-editor-status"
     end
 
     test "does not autosave published musings", %{conn: conn} do
@@ -251,17 +276,97 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       response = conn |> get("/musings/#{musing.id}/edit") |> html_response(200)
 
       refute response =~ "/autosave"
-      assert response =~ ~s(name="musing[status]")
-      refute response =~ ~s(value="unpublish")
+      refute response =~ ~s(name="musing[status]")
+      assert response =~ ~s(value="update")
+      assert response =~ ~s(value="unpublish")
       refute response =~ ~s(value="publish")
+      refute response =~ ~s(value="save")
+      assert response =~ "Update"
+      assert response =~ "Preview changes"
+      assert response =~ "Switch to draft"
       assert response =~ "View musing"
       assert response =~ "Changing the slug changes the live URL"
+      assert response =~ ~s(badge-success)
+      assert response =~ "Published"
+      refute response =~ "Last edited"
     end
 
     test "returns 404 for an unknown musing", %{conn: conn} do
       conn = authenticated_conn(conn)
       conn = get(conn, "/musings/999999/edit")
       assert html_response(conn, 404)
+    end
+  end
+
+  describe "previewing unsaved musings" do
+    test "previews a new musing without saving it", %{conn: conn} do
+      conn = authenticated_conn(conn)
+
+      response =
+        conn
+        |> post("/musings", %{
+          "musing" => %{"title" => "Preview Title", "body" => "Preview **body**"},
+          "commit" => "preview"
+        })
+        |> html_response(200)
+
+      assert response =~ "Previewing unsaved changes"
+      assert response =~ "Preview Title"
+      assert response =~ "<strong>body</strong>"
+      refute response =~ ~r/href="\/musings\/\d+\/edit"/
+      refute Repo.get_by(Musing, title: "Preview Title")
+    end
+
+    test "previews changes to a draft without saving them", %{conn: conn} do
+      conn = authenticated_conn(conn)
+      musing = musing_fixture(%{title: "Saved Title", body: "Saved body"})
+
+      response =
+        conn
+        |> put("/musings/#{musing.id}", %{
+          "musing" => %{"title" => "Unsaved Title", "body" => "Unsaved **body**"},
+          "commit" => "preview"
+        })
+        |> html_response(200)
+
+      assert response =~ "Previewing unsaved changes"
+      assert response =~ "Unsaved Title"
+      assert response =~ "<strong>body</strong>"
+
+      unchanged = MusingContext.get_musing(musing.id) |> elem(1)
+      assert unchanged.title == "Saved Title"
+      assert unchanged.body == "Saved body"
+    end
+
+    test "previews changes to a published musing without changing the live version", %{conn: conn} do
+      conn = authenticated_conn(conn)
+      musing = published_musing_fixture(%{title: "Live Title", body: "Live body"})
+
+      response =
+        conn
+        |> put("/musings/#{musing.id}", %{
+          "musing" => %{"title" => "New Title", "body" => "New body"},
+          "commit" => "preview"
+        })
+        |> html_response(200)
+
+      assert response =~ "Previewing unsaved changes"
+      assert response =~ "New Title"
+      refute response =~ "Live Title"
+
+      unchanged = MusingContext.get_musing(musing.id) |> elem(1)
+      assert unchanged.title == "Live Title"
+      assert unchanged.status == "published"
+    end
+
+    test "requires authentication to preview", %{conn: conn} do
+      conn =
+        post(conn, "/musings", %{
+          "musing" => %{"title" => "Nope", "body" => "Nope"},
+          "commit" => "preview"
+        })
+
+      assert response(conn, 401)
     end
   end
 
@@ -281,7 +386,8 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
 
       conn =
         put(conn, "/musings/#{musing.id}", %{
-          "musing" => %{"title" => "After", "body" => "New **body**"}
+          "musing" => %{"title" => "After", "body" => "New **body**"},
+          "commit" => "save"
         })
 
       assert redirected_to(conn, 302) == "/musings/#{musing.id}/edit"
@@ -298,7 +404,8 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
 
       conn =
         put(conn, "/musings/#{musing.id}", %{
-          "musing" => %{"slug" => "A Better URL"}
+          "musing" => %{"slug" => "A Better URL"},
+          "commit" => "save"
         })
 
       assert redirected_to(conn, 302) == "/musings/#{musing.id}/edit"
@@ -313,7 +420,10 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       conn =
         conn
         |> authenticated_conn()
-        |> put("/musings/#{musing.id}", %{"musing" => %{"slug" => "New URL"}})
+        |> put("/musings/#{musing.id}", %{
+          "musing" => %{"slug" => "New URL"},
+          "commit" => "update"
+        })
 
       assert redirected_to(conn, 302) == "/musings/#{musing.id}/edit"
 
@@ -336,13 +446,14 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       assert MusingContext.get_musing(second.id) |> elem(1) |> Map.get(:slug) == second.slug
     end
 
-    test "publishes when status is published", %{conn: conn} do
+    test "publishes when the publish action is submitted", %{conn: conn} do
       conn = authenticated_conn(conn)
       musing = musing_fixture(%{title: "Publish Me", body: "Body"})
 
       conn =
         put(conn, "/musings/#{musing.id}", %{
-          "musing" => %{"title" => "Publish Me", "body" => "Body", "status" => "published"}
+          "musing" => %{"title" => "Publish Me", "body" => "Body"},
+          "commit" => "publish"
         })
 
       assert redirected_to(conn, 302) == "/musings/#{musing.id}/edit"
@@ -352,13 +463,32 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       assert updated.published_at != nil
     end
 
-    test "unpublishes when status is draft", %{conn: conn} do
+    test "updates a published musing when the update action is submitted", %{conn: conn} do
+      conn = authenticated_conn(conn)
+      musing = published_musing_fixture(%{title: "Published", body: "Body"})
+
+      conn =
+        put(conn, "/musings/#{musing.id}", %{
+          "musing" => %{"title" => "Updated", "body" => "Body"},
+          "commit" => "update"
+        })
+
+      assert redirected_to(conn, 302) == "/musings/#{musing.id}/edit"
+
+      updated = MusingContext.get_musing(musing.id) |> elem(1)
+      assert updated.title == "Updated"
+      assert updated.status == "published"
+      assert updated.published_at == musing.published_at
+    end
+
+    test "unpublishes when the switch to draft action is submitted", %{conn: conn} do
       conn = authenticated_conn(conn)
       musing = published_musing_fixture(%{title: "Unpublish Me", body: "Body"})
 
       conn =
         put(conn, "/musings/#{musing.id}", %{
-          "musing" => %{"title" => "Unpublish Me", "body" => "Body", "status" => "draft"}
+          "musing" => %{"title" => "Unpublish Me", "body" => "Body"},
+          "commit" => "unpublish"
         })
 
       assert redirected_to(conn, 302) == "/musings/#{musing.id}/edit"
@@ -378,7 +508,8 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
         })
 
       response = html_response(conn, 200)
-      assert response =~ "is invalid"
+      assert response =~ "Failed to save musing"
+      assert MusingContext.get_musing(musing.id) |> elem(1) |> Map.get(:status) == "draft"
     end
 
     test "deletes when commit is delete", %{conn: conn} do
@@ -412,6 +543,73 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
 
       assert redirected_to(conn, 302) == "/musings"
       assert MusingContext.get_musing(musing.id) == {:error, "Musing not found"}
+    end
+  end
+
+  describe "POST /musings/autosave" do
+    test "requires authentication", %{conn: conn} do
+      conn =
+        post(conn, "/musings/autosave", %{
+          "musing" => %{"title" => "Nope", "body" => "Nope"}
+        })
+
+      assert response(conn, 401)
+    end
+
+    test "creates a draft and returns its id and slug", %{conn: conn} do
+      conn =
+        conn
+        |> authenticated_conn()
+        |> put_req_header("accept", "application/json")
+
+      conn =
+        post(conn, "/musings/autosave", %{
+          "musing" => %{"title" => "Autosaved Draft", "body" => "Some **text**"}
+        })
+
+      body = json_response(conn, 200)
+      assert body["saved_at"]
+      assert body["id"]
+      assert body["slug"] == "autosaved-draft"
+
+      musing = Repo.get(Musing, body["id"])
+      assert musing.title == "Autosaved Draft"
+      assert musing.status == "draft"
+      assert musing.body_rendered =~ "<strong>text</strong>"
+    end
+
+    test "accepts a custom slug when creating a draft", %{conn: conn} do
+      conn =
+        conn
+        |> authenticated_conn()
+        |> put_req_header("accept", "application/json")
+
+      conn =
+        post(conn, "/musings/autosave", %{
+          "musing" => %{
+            "title" => "Custom Slug Draft",
+            "body" => "Body",
+            "slug" => "My Custom Slug"
+          }
+        })
+
+      body = json_response(conn, 200)
+      assert body["slug"] == "my-custom-slug"
+      assert Repo.get_by(Musing, slug: "my-custom-slug")
+    end
+
+    test "returns 422 when the content is invalid", %{conn: conn} do
+      conn =
+        conn
+        |> authenticated_conn()
+        |> put_req_header("accept", "application/json")
+
+      conn =
+        post(conn, "/musings/autosave", %{
+          "musing" => %{"title" => "", "body" => ""}
+        })
+
+      assert json_response(conn, 422)
     end
   end
 

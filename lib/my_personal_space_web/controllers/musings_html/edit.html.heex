@@ -1,25 +1,17 @@
-<div class="d-flex justify-content-between align-items-center mb-4">
-  <div>
-    <h1 class="mb-0">Edit musing</h1>
-    <p class="text-muted small mb-0">{meta_line(@musing)}</p>
-  </div>
-
-  <.link
-    href={~p"/musings/#{@musing.slug}"}
-    target="_blank"
-    rel="noopener"
-    class="btn btn-outline-secondary"
-  >
-    {if @musing.status == "published", do: "View musing", else: "Preview draft"}
-  </.link>
-</div>
+<h1 class="mb-4">Edit musing</h1>
 
 <.editor_form
   form={@form}
   action={~p"/musings/#{@musing.id}"}
   method="put"
   autosave_url={@autosave_url}
-  save_label="Save"
   deletable={true}
   published={@musing.status == "published"}
+  preview_label={if @musing.status == "published", do: "Preview changes", else: "Preview"}
+  view_url={if @musing.status == "published", do: ~p"/musings/#{@musing.slug}", else: nil}
+  status_text={
+    if @musing.status == "published",
+      do: format_date(@musing.published_at),
+      else: "Last edited #{format_date(@musing.updated_at)}"
+  }
 />

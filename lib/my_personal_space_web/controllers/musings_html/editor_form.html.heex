@@ -1,80 +1,136 @@
 <.bootstrap_form for={@form} action={@action} method={@method} class="musings-form">
-  <.input field={@form[:title]} type="text" label="Title" />
+  <div class="row">
+    <div class="col-lg-8">
+      <.input
+        field={@form[:title]}
+        type="text"
+        label="Title"
+        class="form-control form-control-lg"
+        placeholder="Title"
+      />
 
-  <.input
-    field={@form[:slug]}
-    type="text"
-    label="Slug"
-    placeholder="auto-generated from title"
-  />
-  <p class="form-text text-muted">
-    Used in the article URL. Leave blank to generate one from the title; changes
-    take effect when you save.
-  </p>
-  <%= if @published do %>
-    <p class="form-text text-danger">
-      Changing the slug changes the live URL. Older links will stop working.
-    </p>
-  <% end %>
+      <div class="form-group">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <label for={@form[:body].id} class="mb-0">Body</label>
+          <div class="custom-control custom-checkbox">
+            <input type="checkbox" class="custom-control-input" id="vim-toggle" />
+            <label class="custom-control-label small" for="vim-toggle">Vim mode</label>
+          </div>
+        </div>
 
-  <.input
-    field={@form[:status]}
-    type="select"
-    label="Status"
-    options={[{"Draft", "draft"}, {"Published", "published"}]}
-  />
-  <p class="form-text text-muted">
-    Drafts are only visible to you. Published musings are visible to everyone.
-  </p>
+        <.input
+          field={@form[:body]}
+          type="textarea"
+          rows="24"
+          data-editor="markdown"
+          data-autosave-url={@autosave_url}
+          spellcheck="true"
+        />
 
-  <div class="form-group">
-    <div class="d-flex justify-content-between align-items-center mb-1">
-      <label for={@form[:body].id} class="mb-0">Body</label>
-      <div class="custom-control custom-checkbox">
-        <input type="checkbox" class="custom-control-input" id="vim-toggle" checked />
-        <label class="custom-control-label small" for="vim-toggle">Vim mode</label>
+        <div class="d-flex justify-content-between small text-muted mt-1">
+          <span data-editor-mode></span>
+          <span>
+            <span data-editor-words>0</span> words
+          </span>
+        </div>
       </div>
     </div>
 
-    <.input
-      field={@form[:body]}
-      type="textarea"
-      rows="24"
-      data-editor="markdown"
-      data-autosave-url={@autosave_url}
-      spellcheck="true"
-    />
+    <div class="col-lg-4 musings-sidebar">
+      <div class="card mb-3">
+        <div class="card-header">Publish</div>
+        <div class="card-body">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class={["badge", if(@published, do: "badge-success", else: "badge-secondary")]}>
+              {if @published, do: "Published", else: "Draft"}
+            </span>
+            <span class="small text-muted" data-editor-publish-status>{@status_text}</span>
+          </div>
 
-    <div class="d-flex justify-content-between small text-muted mt-1">
-      <span data-editor-mode></span>
-      <span>
-        <span data-editor-words>0</span> words <span data-editor-status class="ml-3"></span>
-      </span>
+          <%= if @published do %>
+            <button type="submit" name="commit" value="update" class="btn btn-primary btn-block">
+              Update
+            </button>
+            <button
+              type="submit"
+              name="commit"
+              value="unpublish"
+              class="btn btn-link btn-sm p-0 mt-2 text-muted"
+            >
+              Switch to draft
+            </button>
+          <% else %>
+            <button type="submit" name="commit" value="publish" class="btn btn-primary btn-block">
+              Publish
+            </button>
+            <button
+              type="submit"
+              name="commit"
+              value="save"
+              class="btn btn-outline-secondary btn-block mt-2"
+            >
+              Save Draft
+            </button>
+          <% end %>
+
+          <button
+            type="submit"
+            name="commit"
+            value="preview"
+            formtarget="_blank"
+            formnovalidate
+            class="btn btn-outline-secondary btn-block mt-2"
+          >
+            {@preview_label}
+          </button>
+
+          <%= if @view_url do %>
+            <.link
+              href={@view_url}
+              target="_blank"
+              rel="noopener"
+              class="btn btn-outline-secondary btn-block mt-2"
+            >
+              View musing
+            </.link>
+          <% end %>
+
+          <%= if @deletable do %>
+            <hr />
+            <button
+              type="submit"
+              name="commit"
+              value="delete"
+              class="btn btn-link btn-sm text-danger p-0"
+              formnovalidate
+              data-confirm="Really delete this musing?"
+            >
+              Delete
+            </button>
+          <% end %>
+        </div>
+      </div>
+
+      <div class="card mb-3">
+        <div class="card-header">Permalink</div>
+        <div class="card-body">
+          <.input
+            field={@form[:slug]}
+            type="text"
+            label="Slug"
+            placeholder="auto-generated from title"
+          />
+          <p class="form-text text-muted mb-0">
+            Used in the article URL. Leave blank to generate one from the title; changes
+            take effect when you save.
+          </p>
+          <%= if @published do %>
+            <p class="form-text text-danger mb-0">
+              Changing the slug changes the live URL. Older links will stop working.
+            </p>
+          <% end %>
+        </div>
+      </div>
     </div>
-  </div>
-
-  <p class="form-text text-muted mt-2 mb-3">
-    Markdown supported. Press <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>+<kbd>S</kbd>
-    (or <kbd>:w</kbd>
-    in vim mode) to save.
-  </p>
-
-  <div class="d-flex align-items-center">
-    <button type="submit" name="commit" value="save" class="btn btn-primary" data-editor-save>
-      {@save_label}
-    </button>
-
-    <%= if @deletable do %>
-      <button
-        type="submit"
-        name="commit"
-        value="delete"
-        class="btn btn-outline-danger ml-auto"
-        formnovalidate
-        data-confirm="Really delete this musing?"
-      >
-        Delete
-      </button>
-    <% end %>
   </div>
 </.bootstrap_form>

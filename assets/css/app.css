@@ -4,9 +4,17 @@
 }
 
 /* Musings editor */
+@media (min-width: 992px) {
+  .musings-sidebar {
+    position: sticky;
+    top: 1rem;
+    align-self: flex-start;
+  }
+}
+
 .musings-form .CodeMirror {
   height: auto;
-  min-height: 55vh;
+  min-height: 60vh;
   padding: 0.5rem 0;
   border: 1px solid #ced4da;
   border-radius: 0.25rem;

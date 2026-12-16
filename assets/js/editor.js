@@ -19,9 +19,9 @@ const AUTOSAVE_INTERVAL_MS = 30_000
 
 function readVimPreference() {
   try {
-    return window.localStorage.getItem(VIM_PREFERENCE_KEY) !== 'off'
+    return window.localStorage.getItem(VIM_PREFERENCE_KEY) === 'on'
   } catch {
-    return true
+    return false
   }
 }
 
@@ -33,16 +33,6 @@ function writeVimPreference(enabled) {
   }
 }
 
-function formatTime(value) {
-  const date = value ? new Date(value) : new Date()
-
-  if (Number.isNaN(date.getTime())) {
-    return 'just now'
-  }
-
-  return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-}
-
 function initEditor() {
   const textarea = document.querySelector('[data-editor="markdown"]')
 
@@ -52,12 +42,17 @@ function initEditor() {
 
   const form = textarea.closest('form')
   const titleInput = form && form.querySelector('input[name="musing[title]"]')
+  const slugInput = form && form.querySelector('input[name="musing[slug]"]')
   const vimToggle = document.getElementById('vim-toggle')
   const modeLabel = document.querySelector('[data-editor-mode]')
   const wordsLabel = document.querySelector('[data-editor-words]')
-  const statusLabel = document.querySelector('[data-editor-status]')
-  const autosaveUrl = textarea.dataset.autosaveUrl
+  const publishStatus = document.querySelector('[data-editor-publish-status]')
+  let autosaveUrl = textarea.dataset.autosaveUrl
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
+  let isNew = Boolean(
+    form &&
+      form.querySelector('input[name="_method"]')?.value.toUpperCase() === 'POST'
+  )
 
   const vimEnabled = readVimPreference()
 
@@ -79,11 +74,11 @@ function initEditor() {
   })
 
   let dirty = false
+  let saving = false
+  let submitting = false
 
-  function setStatus(message) {
-    if (statusLabel) {
-      statusLabel.textContent = message
-    }
+  function markDirty() {
+    dirty = true
   }
 
   function updateWordCount() {
@@ -110,20 +105,28 @@ function initEditor() {
     modeLabel.textContent = (mode || 'normal').toUpperCase()
   }
 
-  function submitForm() {
-    if (!form) {
-      return
+  function hasNewContent() {
+    const title = titleInput ? titleInput.value.trim() : ''
+    const body = editor.getValue().trim()
+    return title !== '' && body !== ''
+  }
+
+  function metadataChanged() {
+    return Boolean(slugInput && slugInput.value !== slugInput.defaultValue)
+  }
+
+  function canAutosave() {
+    if (!autosaveUrl || !form) {
+      return false
     }
 
-    if (typeof form.requestSubmit === 'function') {
-      form.requestSubmit()
-    } else {
-      form.submit()
-    }
+    // The autosave endpoint only persists the title and body of drafts. Fall
+    // back to a full form submit when the slug has been edited.
+    return isNew || !metadataChanged()
   }
 
   editor.on('change', () => {
-    dirty = true
+    markDirty()
     updateWordCount()
   })
 
@@ -132,8 +135,33 @@ function initEditor() {
   })
 
   if (titleInput) {
-    titleInput.addEventListener('input', () => {
-      dirty = true
+    titleInput.addEventListener('input', markDirty)
+  }
+
+  if (slugInput) {
+    slugInput.addEventListener('input', markDirty)
+  }
+
+  if (form) {
+    form.addEventListener('keydown', (event) => {
+      if (
+        event.key === 'Enter' &&
+        event.target instanceof HTMLInputElement &&
+        event.target.type !== 'checkbox'
+      ) {
+        event.preventDefault()
+      }
+    })
+
+    form.addEventListener('submit', (event) => {
+      const submitter = event.submitter
+
+      if (submitter && submitter.value === 'preview') {
+        return
+      }
+
+      submitting = true
+      dirty = false
     })
   }
 
@@ -148,22 +176,31 @@ function initEditor() {
     showMode('normal')
   }
 
-  let saving = false
+  async function autosave() {
+    if (!autosaveUrl || !csrfToken || saving || !dirty) {
+      return
+    }
 
-  async function autosave({ force = false } = {}) {
-    if (!autosaveUrl || !csrfToken || saving || (!dirty && !force)) {
+    if (!canAutosave()) {
+      return
+    }
+
+    if (isNew && !hasNewContent()) {
       return
     }
 
     saving = true
     dirty = false
-    setStatus('Saving…')
 
     const body = new URLSearchParams({
       'musing[title]': titleInput ? titleInput.value : '',
       'musing[body]': editor.getValue(),
       _csrf_token: csrfToken
     })
+
+    if (isNew && slugInput) {
+      body.set('musing[slug]', slugInput.value)
+    }
 
     try {
       const response = await fetch(autosaveUrl, {
@@ -178,56 +215,49 @@ function initEditor() {
 
       if (response.ok) {
         const data = await response.json().catch(() => ({}))
-        setStatus(`Saved ${formatTime(data.saved_at)}`)
-      } else if (response.status === 409) {
-        // Published musings are only saved explicitly.
-        setStatus('')
+
+        if (isNew && data.id && form) {
+          autosaveUrl = `/musings/${data.id}/autosave`
+          textarea.dataset.autosaveUrl = autosaveUrl
+          isNew = false
+          form.setAttribute('action', `/musings/${data.id}`)
+
+          const methodInput = form.querySelector('input[name="_method"]')
+          if (methodInput) {
+            methodInput.value = 'PUT'
+          }
+
+          if (slugInput && data.slug) {
+            slugInput.value = data.slug
+            slugInput.defaultValue = data.slug
+          }
+
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, '', `/musings/${data.id}/edit`)
+          }
+        }
+
+        if (publishStatus) {
+          publishStatus.textContent = 'Last edited just now'
+        }
       } else {
         dirty = true
-        setStatus('Autosave failed')
       }
     } catch {
       dirty = true
-      setStatus('Autosave failed')
     } finally {
       saving = false
     }
   }
 
-  // The autosave endpoint only persists the title and body of drafts. Fall back
-  // to a full form submit when the slug or status has been edited.
-  function canAutosave() {
-    if (!autosaveUrl || !form) {
-      return false
-    }
-
-    const metadataInputs = [
-      form.querySelector('input[name="musing[slug]"]'),
-      form.querySelector('select[name="musing[status]"]')
-    ]
-
-    return metadataInputs.every((input) => !input || input.value === input.defaultValue)
-  }
-
-  function save() {
-    if (canAutosave()) {
-      autosave({ force: true })
-    } else {
-      submitForm()
-    }
-  }
-
-  // vim's `:w` calls CodeMirror.commands.save when it exists.
-  CodeMirror.commands.save = save
-
   if (autosaveUrl) {
     window.setInterval(() => autosave(), AUTOSAVE_INTERVAL_MS)
   }
 
-  document.addEventListener('keydown', (event) => {
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+  window.addEventListener('beforeunload', (event) => {
+    if (dirty && !submitting) {
       event.preventDefault()
-      save()
+      event.returnValue = ''
     }
   })
 
