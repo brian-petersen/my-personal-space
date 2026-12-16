@@ -154,6 +154,11 @@ defmodule MyPersonalSpaceWeb.MusingsController do
           slug: musing.slug
         })
 
+      {:error, %Ecto.Changeset{} = changeset} ->
+        conn
+        |> put_status(:unprocessable_entity)
+        |> json(%{error: "invalid musing", errors: changeset_errors(changeset)})
+
       {:error, _} ->
         conn
         |> put_status(:unprocessable_entity)
@@ -181,10 +186,10 @@ defmodule MyPersonalSpaceWeb.MusingsController do
         |> put_status(:conflict)
         |> json(%{error: "published musings are saved explicitly"})
 
-      {:error, %Ecto.Changeset{}} ->
+      {:error, %Ecto.Changeset{} = changeset} ->
         conn
         |> put_status(:unprocessable_entity)
-        |> json(%{error: "invalid musing"})
+        |> json(%{error: "invalid musing", errors: changeset_errors(changeset)})
 
       {:error, _} ->
         conn
@@ -201,6 +206,12 @@ defmodule MyPersonalSpaceWeb.MusingsController do
 
   defp musing_params(params) do
     Map.take(params, ["title", "body", "slug", "status"])
+  end
+
+  defp changeset_errors(%Ecto.Changeset{errors: errors}) do
+    Enum.reduce(errors, %{}, fn {field, {message, _opts}}, acc ->
+      Map.update(acc, to_string(field), [message], &(&1 ++ [message]))
+    end)
   end
 
   defp apply_commit_status(params, "publish", _action),

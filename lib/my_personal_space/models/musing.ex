@@ -24,37 +24,15 @@ defmodule MyPersonalSpace.Models.Musing do
   def build(struct \\ %__MODULE__{}, params) do
     struct
     |> cast(params, [:title, :body, :slug, :status])
-    |> validate_required([:title, :body])
+    |> validate_required([:title, :body, :slug])
     |> validate_length(:title, max: 200)
     |> validate_inclusion(:status, @statuses)
     |> normalize_slug()
-    |> put_slug()
     |> validate_slug()
     |> unique_constraint(:slug)
     |> render_body()
     |> derive_excerpt()
     |> sync_published_at()
-  end
-
-  @doc """
-  Builds a URL slug from a title, falling back to a random one when the title
-  has no transliterable characters.
-  """
-  def generate_slug(title) when is_binary(title) do
-    case slugify(title) do
-      "" -> "musing-" <> random_suffix()
-      slug when slug in @reserved_slugs -> slug <> "-musing"
-      slug -> slug
-    end
-  end
-
-  def generate_slug(_title), do: "musing-" <> random_suffix()
-
-  defp random_suffix do
-    4
-    |> :crypto.strong_rand_bytes()
-    |> Base.url_encode64(padding: false)
-    |> String.downcase()
   end
 
   defp slugify(value) do
@@ -76,28 +54,6 @@ defmodule MyPersonalSpace.Models.Musing do
 
   defp blank_to_nil(""), do: nil
   defp blank_to_nil(slug), do: slug
-
-  defp put_slug(changeset) do
-    case get_field(changeset, :slug) do
-      slug when is_binary(slug) and slug != "" ->
-        changeset
-
-      _ ->
-        put_generated_slug(changeset)
-    end
-  end
-
-  # A blank form has no title yet, so leave the slug empty rather than storing a
-  # random placeholder. It is generated once a title is present.
-  defp put_generated_slug(changeset) do
-    title = get_field(changeset, :title)
-
-    if is_binary(title) and String.trim(title) != "" do
-      put_change(changeset, :slug, generate_slug(title))
-    else
-      changeset
-    end
-  end
 
   defp validate_slug(changeset) do
     changeset =

@@ -10,6 +10,36 @@
       />
 
       <div class="form-group">
+        <div class="input-group">
+          <div class="input-group-prepend">
+            <span class="input-group-text">/musings/</span>
+          </div>
+          <input
+            type="text"
+            id={@form[:slug].id}
+            name={@form[:slug].name}
+            value={@form[:slug].value}
+            class={["form-control", @form[:slug].errors != [] && "is-invalid"]}
+            placeholder="my-musing-title"
+            autocomplete="off"
+            spellcheck="false"
+            data-slug-input
+          />
+        </div>
+        <div
+          class={["invalid-feedback", @form[:slug].errors != [] && "d-block"]}
+          data-slug-error
+        >
+          {@form[:slug].errors |> Enum.map_join(" ", fn {message, _opts} -> message end)}
+        </div>
+        <%= if @published do %>
+          <p class="form-text text-danger mb-0 d-none" data-published-slug-warning>
+            Changing the slug changes the live URL. Older links will stop working.
+          </p>
+        <% end %>
+      </div>
+
+      <div class="form-group">
         <div class="d-flex justify-content-between align-items-center mb-1">
           <label for={@form[:body].id} class="mb-0">Body</label>
           <div class="custom-control custom-checkbox">
@@ -107,27 +137,6 @@
             >
               Delete
             </button>
-          <% end %>
-        </div>
-      </div>
-
-      <div class="card mb-3">
-        <div class="card-header">Permalink</div>
-        <div class="card-body">
-          <.input
-            field={@form[:slug]}
-            type="text"
-            label="Slug"
-            placeholder="auto-generated from title"
-          />
-          <p class="form-text text-muted mb-0">
-            Used in the article URL. Leave blank to generate one from the title; changes
-            take effect when you save.
-          </p>
-          <%= if @published do %>
-            <p class="form-text text-danger mb-0">
-              Changing the slug changes the live URL. Older links will stop working.
-            </p>
           <% end %>
         </div>
       </div>

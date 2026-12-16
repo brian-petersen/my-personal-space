@@ -110,6 +110,9 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       assert response =~ "vim-toggle"
       refute response =~ ~r/id="vim-toggle"[^>]*checked/
       assert response =~ ~s(name="musing[slug]")
+      assert response =~ ~s(data-slug-input)
+      assert response =~ ~s(<span class="input-group-text">/musings/</span>)
+      refute response =~ "Permalink"
       refute response =~ ~s(value="delete")
     end
 
@@ -139,7 +142,11 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
 
       conn =
         post(conn, "/musings", %{
-          "musing" => %{"title" => "First Draft", "body" => "Some thoughts."}
+          "musing" => %{
+            "title" => "First Draft",
+            "body" => "Some thoughts.",
+            "slug" => "first-draft"
+          }
         })
 
       musing = Repo.get_by(Musing, title: "First Draft")
@@ -193,7 +200,8 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
         post(conn, "/musings", %{
           "musing" => %{
             "title" => "Published Now",
-            "body" => "Live content."
+            "body" => "Live content.",
+            "slug" => "published-now"
           },
           "commit" => "publish"
         })
@@ -213,7 +221,8 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
         post(conn, "/musings", %{
           "musing" => %{
             "title" => "Draft Action",
-            "body" => "Draft content."
+            "body" => "Draft content.",
+            "slug" => "draft-action"
           },
           "commit" => "save"
         })
@@ -227,7 +236,9 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
     test "re-renders the form with errors", %{conn: conn} do
       conn = authenticated_conn(conn)
 
-      conn = post(conn, "/musings", %{"musing" => %{"title" => "", "body" => ""}})
+      conn =
+        post(conn, "/musings", %{"musing" => %{"title" => "", "body" => "", "slug" => ""}})
+
       response = html_response(conn, 200)
 
       assert response =~ "New musing"
@@ -255,11 +266,13 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       assert response =~ ~s(value="preview")
       assert response =~ ~s(formtarget="_blank")
       assert response =~ ~s(id="musing_slug" name="musing[slug]" value="editable")
+      assert response =~ ~s(data-slug-input)
       assert response =~ "Publish"
       assert response =~ "Save Draft"
       refute response =~ ~s(name="musing[status]")
       assert response =~ ~s(value="delete")
-      assert response =~ "Leave blank to generate one from the title"
+      refute response =~ "Leave blank to generate one from the title"
+      refute response =~ "Permalink"
       assert response =~ "Last edited"
       assert length(Regex.scan(~r/Last edited/, response)) == 1
       refute response =~ "Markdown supported"
@@ -285,6 +298,8 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       assert response =~ "Preview changes"
       assert response =~ "Switch to draft"
       assert response =~ "View musing"
+      assert response =~ "data-published-slug-warning"
+      assert response =~ "d-none"
       assert response =~ "Changing the slug changes the live URL"
       assert response =~ ~s(badge-success)
       assert response =~ "Published"
@@ -564,7 +579,11 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
 
       conn =
         post(conn, "/musings/autosave", %{
-          "musing" => %{"title" => "Autosaved Draft", "body" => "Some **text**"}
+          "musing" => %{
+            "title" => "Autosaved Draft",
+            "body" => "Some **text**",
+            "slug" => "autosaved-draft"
+          }
         })
 
       body = json_response(conn, 200)
@@ -606,10 +625,30 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
 
       conn =
         post(conn, "/musings/autosave", %{
-          "musing" => %{"title" => "", "body" => ""}
+          "musing" => %{"title" => "", "body" => "", "slug" => ""}
         })
 
       assert json_response(conn, 422)
+    end
+
+    test "returns slug errors when creating with a taken slug", %{conn: conn} do
+      _existing = musing_fixture(%{slug: "taken-slug"})
+
+      conn =
+        conn
+        |> authenticated_conn()
+        |> put_req_header("accept", "application/json")
+
+      conn =
+        post(conn, "/musings/autosave", %{
+          "musing" => %{
+            "title" => "Duplicate Slug",
+            "body" => "Body",
+            "slug" => "taken-slug"
+          }
+        })
+
+      assert %{"errors" => %{"slug" => ["has already been taken"]}} = json_response(conn, 422)
     end
   end
 
@@ -625,7 +664,7 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       assert response(conn, 401)
     end
 
-    test "saves title and body for a draft", %{conn: conn} do
+    test "saves title, body, and slug for a draft", %{conn: conn} do
       conn =
         conn
         |> authenticated_conn()
@@ -644,13 +683,31 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
 
       body = json_response(conn, 200)
       assert body["saved_at"]
-      assert body["slug"] == musing.slug
+      assert body["slug"] == "sneaky-slug"
 
       updated = MusingContext.get_musing(musing.id) |> elem(1)
       assert updated.title == "Autosaved"
       assert updated.body_rendered =~ "<strong>body</strong>"
       assert updated.status == "draft"
-      assert updated.slug == musing.slug
+      assert updated.slug == "sneaky-slug"
+    end
+
+    test "returns slug errors when autosaving a taken slug", %{conn: conn} do
+      first = musing_fixture(%{slug: "first-slug"})
+      musing = musing_fixture(%{slug: "second-slug"})
+
+      conn =
+        conn
+        |> authenticated_conn()
+        |> put_req_header("accept", "application/json")
+
+      conn =
+        post(conn, "/musings/#{musing.id}/autosave", %{
+          "musing" => %{"slug" => first.slug}
+        })
+
+      assert %{"errors" => %{"slug" => ["has already been taken"]}} = json_response(conn, 422)
+      assert MusingContext.get_musing(musing.id) |> elem(1) |> Map.get(:slug) == "second-slug"
     end
 
     test "returns 409 for a published musing", %{conn: conn} do

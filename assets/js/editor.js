@@ -33,6 +33,17 @@ function writeVimPreference(enabled) {
   }
 }
 
+function slugify(value) {
+  return String(value)
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80)
+    .replace(/-+$/, '')
+}
+
 function initEditor() {
   const textarea = document.querySelector('[data-editor="markdown"]')
 
@@ -47,12 +58,15 @@ function initEditor() {
   const modeLabel = document.querySelector('[data-editor-mode]')
   const wordsLabel = document.querySelector('[data-editor-words]')
   const publishStatus = document.querySelector('[data-editor-publish-status]')
+  const slugError = document.querySelector('[data-slug-error]')
+  const publishedSlugWarning = document.querySelector('[data-published-slug-warning]')
   let autosaveUrl = textarea.dataset.autosaveUrl
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content
   let isNew = Boolean(
     form &&
       form.querySelector('input[name="_method"]')?.value.toUpperCase() === 'POST'
   )
+  let slugManuallyEdited = Boolean(slugInput && slugInput.value.trim() !== '')
 
   const vimEnabled = readVimPreference()
 
@@ -79,6 +93,30 @@ function initEditor() {
 
   function markDirty() {
     dirty = true
+  }
+
+  function showSlugError(messages) {
+    if (!slugInput || !slugError) {
+      return
+    }
+
+    const text = (messages || []).join(' ')
+    slugError.textContent = text
+    slugError.classList.toggle('d-block', text !== '')
+    slugInput.classList.toggle('is-invalid', text !== '')
+  }
+
+  function clearSlugError() {
+    showSlugError([])
+  }
+
+  function updatePublishedSlugWarning() {
+    if (!slugInput || !publishedSlugWarning) {
+      return
+    }
+
+    const changed = slugify(slugInput.value) !== slugInput.defaultValue
+    publishedSlugWarning.classList.toggle('d-none', !changed)
   }
 
   function updateWordCount() {
@@ -111,20 +149,6 @@ function initEditor() {
     return title !== '' && body !== ''
   }
 
-  function metadataChanged() {
-    return Boolean(slugInput && slugInput.value !== slugInput.defaultValue)
-  }
-
-  function canAutosave() {
-    if (!autosaveUrl || !form) {
-      return false
-    }
-
-    // The autosave endpoint only persists the title and body of drafts. Fall
-    // back to a full form submit when the slug has been edited.
-    return isNew || !metadataChanged()
-  }
-
   editor.on('change', () => {
     markDirty()
     updateWordCount()
@@ -135,12 +159,34 @@ function initEditor() {
   })
 
   if (titleInput) {
-    titleInput.addEventListener('input', markDirty)
+    titleInput.addEventListener('input', () => {
+      markDirty()
+
+      if (slugInput && !slugManuallyEdited) {
+        slugInput.value = slugify(titleInput.value)
+        clearSlugError()
+        updatePublishedSlugWarning()
+      }
+    })
   }
 
   if (slugInput) {
-    slugInput.addEventListener('input', markDirty)
+    slugInput.addEventListener('input', () => {
+      markDirty()
+      clearSlugError()
+
+      if (slugInput.value.trim() === '') {
+        slugManuallyEdited = false
+        slugInput.value = slugify(titleInput ? titleInput.value : '')
+      } else {
+        slugManuallyEdited = true
+      }
+
+      updatePublishedSlugWarning()
+    })
   }
+
+  updatePublishedSlugWarning()
 
   if (form) {
     form.addEventListener('keydown', (event) => {
@@ -181,10 +227,6 @@ function initEditor() {
       return
     }
 
-    if (!canAutosave()) {
-      return
-    }
-
     if (isNew && !hasNewContent()) {
       return
     }
@@ -192,15 +234,13 @@ function initEditor() {
     saving = true
     dirty = false
 
+    const submittedSlug = slugInput ? slugInput.value : ''
     const body = new URLSearchParams({
       'musing[title]': titleInput ? titleInput.value : '',
       'musing[body]': editor.getValue(),
+      'musing[slug]': submittedSlug,
       _csrf_token: csrfToken
     })
-
-    if (isNew && slugInput) {
-      body.set('musing[slug]', slugInput.value)
-    }
 
     try {
       const response = await fetch(autosaveUrl, {
@@ -215,6 +255,16 @@ function initEditor() {
 
       if (response.ok) {
         const data = await response.json().catch(() => ({}))
+        clearSlugError()
+
+        if (slugInput && data.slug) {
+          if (slugInput.value === submittedSlug) {
+            slugInput.value = data.slug
+          }
+
+          slugInput.defaultValue = data.slug
+          updatePublishedSlugWarning()
+        }
 
         if (isNew && data.id && form) {
           autosaveUrl = `/musings/${data.id}/autosave`
@@ -227,11 +277,6 @@ function initEditor() {
             methodInput.value = 'PUT'
           }
 
-          if (slugInput && data.slug) {
-            slugInput.value = data.slug
-            slugInput.defaultValue = data.slug
-          }
-
           if (window.history && window.history.replaceState) {
             window.history.replaceState({}, '', `/musings/${data.id}/edit`)
           }
@@ -241,6 +286,13 @@ function initEditor() {
           publishStatus.textContent = 'Last edited just now'
         }
       } else {
+        const data = await response.json().catch(() => ({}))
+        const slugMessages = data.errors && data.errors.slug
+
+        if (slugMessages && slugMessages.length > 0) {
+          showSlugError(slugMessages)
+        }
+
         dirty = true
       }
     } catch {

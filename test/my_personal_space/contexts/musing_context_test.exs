@@ -7,10 +7,11 @@ defmodule MyPersonalSpace.Contexts.MusingContextTest do
   alias MyPersonalSpace.Models.Musing
 
   describe "build/2" do
-    test "leaves the slug empty until a title is present" do
-      changeset = Musing.build(%{})
+    test "does not derive the slug from the title" do
+      changeset = Musing.build(%{"title" => "Hello There", "body" => "Body"})
 
       assert Ecto.Changeset.get_field(changeset, :slug) == nil
+      assert %{slug: ["can't be blank"]} = errors_on(changeset)
     end
   end
 
@@ -19,7 +20,8 @@ defmodule MyPersonalSpace.Contexts.MusingContextTest do
       {:ok, musing} =
         MusingContext.create_musing(%{
           "title" => "Hello There",
-          "body" => "# Heading\n\nSome **bold** text."
+          "body" => "# Heading\n\nSome **bold** text.",
+          "slug" => "hello-there"
         })
 
       assert musing.status == "draft"
@@ -28,17 +30,6 @@ defmodule MyPersonalSpace.Contexts.MusingContextTest do
       assert musing.body_rendered =~ "<h1>"
       assert musing.body_rendered =~ "<strong>bold</strong>"
       assert musing.excerpt =~ "Heading Some bold text"
-    end
-
-    test "adds a numeric suffix when the slug is already taken" do
-      {:ok, first} =
-        MusingContext.create_musing(%{"title" => "Same Title", "body" => "One"})
-
-      {:ok, second} =
-        MusingContext.create_musing(%{"title" => "Same Title", "body" => "Two"})
-
-      assert first.slug == "same-title"
-      assert second.slug == "same-title-2"
     end
 
     test "keeps the slug stable when a title changes" do
@@ -61,18 +52,18 @@ defmodule MyPersonalSpace.Contexts.MusingContextTest do
       assert musing.slug == "my-custom-slug"
     end
 
-    test "generates a slug from the title when the slug is blank" do
-      {:ok, musing} =
-        MusingContext.create_musing(%{
-          "title" => "Blank Slug",
-          "body" => "Body",
-          "slug" => "   "
-        })
+    test "requires a slug" do
+      assert {:error, changeset} =
+               MusingContext.create_musing(%{
+                 "title" => "Blank Slug",
+                 "body" => "Body",
+                 "slug" => "   "
+               })
 
-      assert musing.slug == "blank-slug"
+      assert %{slug: ["can't be blank"]} = errors_on(changeset)
     end
 
-    test "returns an error when a manual slug is already taken" do
+    test "returns an error when a slug is already taken" do
       {:ok, _first} =
         MusingContext.create_musing(%{
           "title" => "First",
@@ -101,14 +92,7 @@ defmodule MyPersonalSpace.Contexts.MusingContextTest do
       assert %{slug: ["is reserved"]} = errors_on(changeset)
     end
 
-    test "avoids a reserved slug when generating one from the title" do
-      {:ok, musing} =
-        MusingContext.create_musing(%{"title" => "New", "body" => "Body"})
-
-      assert musing.slug == "new-musing"
-    end
-
-    test "updates the slug and regenerates it from the title when cleared" do
+    test "updates the slug and rejects clearing it" do
       musing = musing_fixture(%{title: "Original Title"})
 
       {:ok, updated} =
@@ -116,13 +100,13 @@ defmodule MyPersonalSpace.Contexts.MusingContextTest do
 
       assert updated.slug == "a-new-slug"
 
-      {:ok, regenerated} =
-        MusingContext.update_musing(musing.id, %{
-          "title" => "Regenerated Title",
-          "slug" => ""
-        })
+      assert {:error, changeset} =
+               MusingContext.update_musing(musing.id, %{
+                 "title" => "Regenerated Title",
+                 "slug" => ""
+               })
 
-      assert regenerated.slug == "regenerated-title"
+      assert %{slug: ["can't be blank"]} = errors_on(changeset)
     end
 
     test "returns an error when updating to a taken slug" do
@@ -135,11 +119,11 @@ defmodule MyPersonalSpace.Contexts.MusingContextTest do
       assert %{slug: ["has already been taken"]} = errors_on(changeset)
     end
 
-    test "validates title and body" do
+    test "validates title, body, and slug" do
       assert {:error, changeset} =
-               MusingContext.create_musing(%{"title" => "", "body" => ""})
+               MusingContext.create_musing(%{"title" => "", "body" => "", "slug" => ""})
 
-      assert %{title: ["can't be blank"], body: ["can't be blank"]} =
+      assert %{title: ["can't be blank"], body: ["can't be blank"], slug: ["can't be blank"]} =
                errors_on(changeset)
     end
   end
@@ -195,13 +179,25 @@ defmodule MyPersonalSpace.Contexts.MusingContextTest do
       assert {:ok, autosaved} =
                MusingContext.autosave_musing(musing.id, %{
                  "title" => "New title",
-                 "body" => "New **body**"
+                 "body" => "New **body**",
+                 "slug" => "new-slug"
                })
 
       assert autosaved.title == "New title"
       assert autosaved.body == "New **body**"
+      assert autosaved.slug == "new-slug"
       assert autosaved.body_rendered =~ "<strong>body</strong>"
       assert autosaved.status == "draft"
+    end
+
+    test "rejects an invalid autosaved slug" do
+      musing = musing_fixture()
+      other = musing_fixture()
+
+      assert {:error, changeset} =
+               MusingContext.autosave_musing(musing.id, %{"slug" => other.slug})
+
+      assert %{slug: ["has already been taken"]} = errors_on(changeset)
     end
 
     test "refuses to autosave a published musing" do

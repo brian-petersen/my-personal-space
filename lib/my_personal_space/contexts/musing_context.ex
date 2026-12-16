@@ -4,19 +4,11 @@ defmodule MyPersonalSpace.Contexts.MusingContext do
   alias MyPersonalSpace.Models.Musing
   alias MyPersonalSpace.Repo
 
-  @max_slug_attempts 50
-
   def create_musing(params) do
-    params = normalize_params(params)
-
-    case Map.get(params, "slug") do
-      slug when is_binary(slug) and slug != "" ->
-        params |> Musing.build() |> Repo.insert()
-
-      _ ->
-        base_slug = Musing.generate_slug(Map.get(params, "title"))
-        insert_with_unique_slug(params, base_slug, 1)
-    end
+    params
+    |> normalize_params()
+    |> Musing.build()
+    |> Repo.insert()
   end
 
   def update_musing(id, params) do
@@ -27,7 +19,7 @@ defmodule MyPersonalSpace.Contexts.MusingContext do
   end
 
   @doc """
-  Saves title and body without touching the publication status.
+  Saves title, body, and slug without touching the publication status.
 
   Autosave is intentionally limited to drafts so a live musing only changes
   when the author explicitly saves it.
@@ -36,7 +28,7 @@ defmodule MyPersonalSpace.Contexts.MusingContext do
     with {:ok, musing} <- get_musing(id),
          :ok <- ensure_draft(musing) do
       musing
-      |> Musing.build(Map.take(params, ["title", "body"]))
+      |> Musing.build(Map.take(params, ["title", "body", "slug"]))
       |> Repo.update()
     end
   end
@@ -90,32 +82,5 @@ defmodule MyPersonalSpace.Contexts.MusingContext do
 
   defp normalize_params(params) do
     Map.new(params, fn {key, value} -> {to_string(key), value} end)
-  end
-
-  defp insert_with_unique_slug(_params, _base_slug, attempt) when attempt > @max_slug_attempts do
-    {:error, Musing.build(%{})}
-  end
-
-  defp insert_with_unique_slug(params, base_slug, attempt) do
-    slug = if attempt == 1, do: base_slug, else: "#{base_slug}-#{attempt}"
-
-    case params |> Map.put("slug", slug) |> Musing.build() |> Repo.insert() do
-      {:ok, musing} ->
-        {:ok, musing}
-
-      {:error, changeset} ->
-        if slug_taken?(changeset) do
-          insert_with_unique_slug(params, base_slug, attempt + 1)
-        else
-          {:error, changeset}
-        end
-    end
-  end
-
-  defp slug_taken?(%Ecto.Changeset{errors: errors}) do
-    case Keyword.get(errors, :slug) do
-      {message, _opts} -> String.contains?(message, "already been taken")
-      _ -> false
-    end
   end
 end
