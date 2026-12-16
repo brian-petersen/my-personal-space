@@ -19,7 +19,9 @@
 
     <%= if signed_in?(@conn) and not @preview do %>
       <p class="small mb-0">
-        <.link href={~p"/musings/#{@musing.id}/edit"}>Edit</.link>
+        <.link href={~p"/musings/#{@musing.id}/edit"} class="btn btn-sm btn-outline-secondary">
+          Edit musing
+        </.link>
       </p>
     <% end %>
   </header>

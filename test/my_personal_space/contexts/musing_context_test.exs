@@ -92,6 +92,17 @@ defmodule MyPersonalSpace.Contexts.MusingContextTest do
       assert %{slug: ["is reserved"]} = errors_on(changeset)
     end
 
+    test "rejects the manage reserved slug" do
+      assert {:error, changeset} =
+               MusingContext.create_musing(%{
+                 "title" => "Manage",
+                 "body" => "Body",
+                 "slug" => "manage"
+               })
+
+      assert %{slug: ["is reserved"]} = errors_on(changeset)
+    end
+
     test "updates the slug and rejects clearing it" do
       musing = musing_fixture(%{title: "Original Title"})
 
@@ -231,6 +242,34 @@ defmodule MyPersonalSpace.Contexts.MusingContextTest do
 
       ids = MusingContext.list_musings() |> Enum.map(& &1.id)
       assert musing.id in ids
+    end
+
+    test "list_musings/1 filters by status" do
+      published = published_musing_fixture()
+      draft = musing_fixture()
+
+      published_ids = MusingContext.list_musings("published") |> Enum.map(& &1.id)
+      draft_ids = MusingContext.list_musings("draft") |> Enum.map(& &1.id)
+      all_ids = MusingContext.list_musings() |> Enum.map(& &1.id)
+
+      assert published.id in published_ids
+      refute draft.id in published_ids
+      assert draft.id in draft_ids
+      refute published.id in draft_ids
+      assert published.id in all_ids
+      assert draft.id in all_ids
+    end
+
+    test "musing_counts/0 counts by status" do
+      before = MusingContext.musing_counts()
+      _published = published_musing_fixture()
+      _draft = musing_fixture()
+
+      assert MusingContext.musing_counts() == %{
+               all: before.all + 2,
+               published: before.published + 1,
+               draft: before.draft + 1
+             }
     end
   end
 end

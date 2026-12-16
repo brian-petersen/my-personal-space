@@ -63,12 +63,35 @@ defmodule MyPersonalSpace.Contexts.MusingContext do
   end
 
   @doc """
-  Returns every musing, most recently edited first. Used for the author view.
+  Returns musings, most recently edited first. Optionally filters by status.
+  Used for the author view.
   """
-  def list_musings do
+  def list_musings(status \\ nil) do
     from(Musing, order_by: [desc: :updated_at])
+    |> filter_by_status(status)
     |> Repo.all()
   end
+
+  @doc """
+  Returns counts of musings by status for the author view.
+  """
+  def musing_counts do
+    counts =
+      from(m in Musing, group_by: m.status, select: {m.status, count(m.id)})
+      |> Repo.all()
+      |> Map.new()
+
+    published = Map.get(counts, "published", 0)
+    draft = Map.get(counts, "draft", 0)
+
+    %{all: published + draft, published: published, draft: draft}
+  end
+
+  defp filter_by_status(query, status) when status in ["published", "draft"] do
+    where(query, [m], m.status == ^status)
+  end
+
+  defp filter_by_status(query, _status), do: query
 
   def delete_musing(id) do
     case Repo.get(Musing, id) do

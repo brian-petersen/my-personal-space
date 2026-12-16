@@ -7,7 +7,7 @@ defmodule MyPersonalSpace.Models.Musing do
 
   @statuses ~w(draft published)
   @excerpt_length 200
-  @reserved_slugs ~w(new)
+  @reserved_slugs ~w(new manage)
 
   schema "musings" do
     field(:title, :string)

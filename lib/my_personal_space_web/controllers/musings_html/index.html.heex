@@ -1,9 +1,4 @@
-<div class="d-flex justify-content-between align-items-center mb-2">
-  <h1 class="mb-0">Musings</h1>
-  <%= if signed_in?(@conn) do %>
-    <.link href={~p"/musings/new"} class="btn btn-primary">New musing</.link>
-  <% end %>
-</div>
+<h1 class="mb-2">Musings</h1>
 
 <p class="text-muted mb-4">Essays, notes, and things I'm thinking through.</p>
 
@@ -14,9 +9,6 @@
     <article class="mb-4">
       <h2 class="h4 mb-1">
         <.link href={~p"/musings/#{musing.slug}"}>{musing.title}</.link>
-        <%= if musing.status == "draft" do %>
-          <span class="badge badge-secondary align-middle ml-1">Draft</span>
-        <% end %>
       </h2>
 
       <p class="text-muted small mb-2">

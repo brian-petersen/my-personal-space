@@ -10,14 +10,20 @@ defmodule MyPersonalSpaceWeb.MusingsController do
   plug Authenticate when action not in [:index, :show]
 
   def index(conn, _params) do
-    musings =
-      if Authentication.signed_in?(conn) do
-        MusingContext.list_musings()
-      else
-        MusingContext.list_published_musings()
-      end
+    musings = MusingContext.list_published_musings()
 
     render(conn, "index.html", musings: musings, page_title: "Musings")
+  end
+
+  def manage(conn, params) do
+    status = if params["status"] in ["published", "draft"], do: params["status"]
+
+    render(conn, "manage.html",
+      musings: MusingContext.list_musings(status),
+      counts: MusingContext.musing_counts(),
+      current_status: status,
+      page_title: "Manage Musings"
+    )
   end
 
   def show(conn, %{"slug" => slug}) do
@@ -134,12 +140,12 @@ defmodule MyPersonalSpaceWeb.MusingsController do
       {:ok, _} ->
         conn
         |> put_flash(:info, "Musing deleted.")
-        |> redirect(to: ~p"/musings")
+        |> redirect(to: ~p"/musings/manage")
 
       {:error, _} ->
         conn
         |> put_flash(:error, "Failed to delete musing.")
-        |> redirect(to: ~p"/musings")
+        |> redirect(to: ~p"/musings/manage")
     end
   end
 

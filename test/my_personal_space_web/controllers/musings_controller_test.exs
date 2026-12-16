@@ -18,21 +18,100 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
       refute response =~ "A private draft"
     end
 
-    test "shows drafts to signed in visitors", %{conn: conn} do
+    test "hides drafts from the public archive even when signed in", %{conn: conn} do
       conn = authenticated_conn(conn)
+      published = published_musing_fixture(%{title: "A published musing"})
       draft = musing_fixture(%{title: "A private draft"})
 
       response = conn |> get("/musings") |> html_response(200)
 
-      assert response =~ draft.title
-      assert response =~ "Draft"
-      assert response =~ "New musing"
+      assert response =~ published.title
+      refute response =~ draft.title
+      assert response =~ "Manage Musings"
+      refute response =~ ~s(href="/musings/new")
+      refute response =~ ~s(class="btn btn-outline-secondary">Manage Musings)
+      refute response =~ ~s(class="btn btn-primary ml-2">New musing)
+    end
+
+    test "shows an empty state when nothing is published", %{conn: conn} do
+      Repo.delete_all(Musing)
+
+      response = conn |> get("/musings") |> html_response(200)
+      assert response =~ "Nothing published yet."
     end
 
     test "renders the musings heading", %{conn: conn} do
       response = conn |> get("/musings") |> html_response(200)
       assert response =~ "Musings"
       assert response =~ "Essays, notes, and things"
+    end
+  end
+
+  describe "GET /musings/manage" do
+    test "requires authentication", %{conn: conn} do
+      conn = get(conn, "/musings/manage")
+      assert response(conn, 401)
+    end
+
+    test "lists drafts and published musings with counts and actions", %{conn: conn} do
+      conn = authenticated_conn(conn)
+      published = published_musing_fixture(%{title: "Published Post"})
+      draft = musing_fixture(%{title: "Draft Post"})
+
+      response = conn |> get("/musings/manage") |> html_response(200)
+
+      assert response =~ "Manage Musings"
+      assert response =~ published.title
+      assert response =~ draft.title
+      assert response =~ "Published"
+      assert response =~ "Draft"
+      assert response =~ ~s(href="/musings/#{published.id}/edit")
+      assert response =~ ~s(href="/musings/#{draft.id}/edit")
+      assert response =~ ~s(href="/musings/#{published.slug}")
+      assert response =~ ~s(href="/musings/#{draft.slug}")
+      assert response =~ ~s(data-method="delete")
+      assert response =~ "data-confirm"
+    end
+
+    test "filters to published musings", %{conn: conn} do
+      conn = authenticated_conn(conn)
+      published = published_musing_fixture(%{title: "Published Post"})
+      draft = musing_fixture(%{title: "Draft Post"})
+
+      response = conn |> get("/musings/manage?status=published") |> html_response(200)
+
+      assert response =~ published.title
+      refute response =~ draft.title
+    end
+
+    test "filters to drafts", %{conn: conn} do
+      conn = authenticated_conn(conn)
+      published = published_musing_fixture(%{title: "Published Post"})
+      draft = musing_fixture(%{title: "Draft Post"})
+
+      response = conn |> get("/musings/manage?status=draft") |> html_response(200)
+
+      assert response =~ draft.title
+      refute response =~ published.title
+    end
+
+    test "shows an empty state when there are no musings", %{conn: conn} do
+      Repo.delete_all(Musing)
+      conn = authenticated_conn(conn)
+      response = conn |> get("/musings/manage") |> html_response(200)
+
+      assert response =~ "No musings yet."
+      assert response =~ "Write your first musing"
+    end
+
+    test "shows an empty filter state when no musings match", %{conn: conn} do
+      conn = authenticated_conn(conn)
+      _draft = musing_fixture(%{title: "Draft Post"})
+
+      response = conn |> get("/musings/manage?status=published") |> html_response(200)
+
+      assert response =~ "No published musings yet."
+      assert response =~ "Show all musings"
     end
   end
 
@@ -537,7 +616,7 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
           "commit" => "delete"
         })
 
-      assert redirected_to(conn, 302) == "/musings"
+      assert redirected_to(conn, 302) == "/musings/manage"
       assert Phoenix.Flash.get(conn.assigns.flash, :info) =~ "Musing deleted"
       assert MusingContext.get_musing(musing.id) == {:error, "Musing not found"}
     end
@@ -556,7 +635,7 @@ defmodule MyPersonalSpaceWeb.MusingsControllerTest do
 
       conn = delete(conn, "/musings/#{musing.id}")
 
-      assert redirected_to(conn, 302) == "/musings"
+      assert redirected_to(conn, 302) == "/musings/manage"
       assert MusingContext.get_musing(musing.id) == {:error, "Musing not found"}
     end
   end
